@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Studio Photobooth Interaktif</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts untuk variasi gaya tulisan -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <!-- Font Awesome untuk ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['"Playfair Display"', 'serif'],
+                        script: ['Caveat', 'cursive'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Kustomisasi Scrollbar yang halus */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        /* Efek cermin video */
+        .mirror-video {
+            transform: scaleX(-1);
+        }
+
+        /* Animasi flash saat foto diambil */
+        @keyframes flashAnim {
+            0% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        .camera-flash {
+            animation: flashAnim 0.4s ease-out forwards;
+        }
+
+        /* Pattern latar belakang area preview */
+        .preview-bg-pattern {
+            background-color: #f8fafc;
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- Header / Navbar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-500 to-indigo-600 flex items-center justify-center text-white shadow-md">
+                    <i class="fa-solid fa-camera-retro text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg sm:text-xl tracking-tight text-slate-900">VisuallabStudio
+                         <span class="text-rose-500">Booth</span></h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">Kreasikan & cetak kenanganmu secara instan</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button id="btnResetAll" class="px-3 py-2 text-xs sm:text-sm font-medium text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span class="hidden sm:inline">Reset Semua</span>
+                </button>
+                <button id="btnDownload" class="px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-rose-500 to-indigo-600 hover:from-rose-600 hover:to-indigo-700 rounded-xl shadow-md hover:shadow-lg transition flex items-center gap-2 active:scale-95">
+                    <i class="fa-solid fa-download"></i>
+                    <span>Download Hasil</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Notifikasi Toast (Pengganti alert()) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- KOLOM KIRI: Kamera & Kontrol Kustomisasi (7 Kolom di Desktop) -->
+            <div class="lg:col-span-7 flex flex-col gap-6">
+                
+                <!-- 1. PANEL KAMERA & UPLOAD -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" id="camStatusDot"></span>
+                            <h2 class="font-semibold text-slate-800 text-sm sm:text-base">1. Ambil atau Unggah Foto</h2>
+                        </div>
+                        
+                        <!-- Kontrol Kamera Atas -->
+                        <div class="flex items-center gap-2">
+                            <select id="cameraSelect" class="text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[130px] sm:max-w-[170px]" title="Pilih Kamera">
+                                <option value="">Memuat kamera...</option>
+                            </select>
+                            <button id="btnSwitchFacing" class="p-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition text-xs font-medium flex items-center gap-1" title="Ganti Kamera Depan / Belakang">
+                                <i class="fa-solid fa-camera-rotate"></i>
+                                <span class="hidden sm:inline">Depan/Blkg</span>
+                            </button>
+                            <button id="btnMirror" class="p-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition text-xs font-medium flex items-center gap-1" title="Balikkan Kamera (Cermin)">
+                                <i class="fa-solid fa-left-right"></i>
+                                <span class="hidden sm:inline">Cermin</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Viewport Kamera -->
+                    <div class="relative bg-slate-900 aspect-[4/3] w-full overflow-hidden flex items-center justify-center group">
+                        <video id="videoElement" autoplay playsinline muted class="w-full h-full object-cover mirror-video transition-all duration-300"></video>
+                        
+                        <!-- Fallback jika kamera mati / belum diizinkan -->
+                        <div id="cameraPlaceholder" class="hidden absolute inset-0 flex flex-col items-center justify-center text-slate-400 p-6 text-center bg-slate-900">
+                            <i class="fa-solid fa-video-slash text-4xl mb-3 text-slate-500"></i>
+                            <p class="text-sm font-medium text-slate-300 mb-1">Kamera tidak aktif atau izin ditolak</p>
+                            <p class="text-xs text-slate-400 max-w-xs mb-4">Pastikan browser memiliki izin kamera, atau gunakan tombol unggah foto dari galeri di bawah.</p>
+                            <button id="btnRetryCam" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium rounded-xl border border-slate-700 transition">
+                                <i class="fa-solid fa-rotate mr-1"></i> Coba Nyalakan Kamera
+                            </button>
+                        </div>
+
+                        <!-- Overlay Hitung Mundur -->
+                        <div id="countdownOverlay" class="hidden absolute inset-0 bg-black/40 backdrop-blur-[2px] flex items-center justify-center z-10">
+                            <span id="countdownText" class="text-white font-bold text-7xl sm:text-8xl drop-shadow-lg animate-bounce">3</span>
+                        </div>
+
+                        <!-- Overlay Efek Flash -->
+                        <div id="flashOverlay" class="hidden absolute inset-0 bg-white z-20 pointer-events-none"></div>
+
+                        <!-- Info Slot Aktif di Sudut Video -->
+                        <div class="absolute top-3 left-3 bg-black/60 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-full flex items-center gap-2">
+                            <i class="fa-solid fa-layer-group text-rose-400"></i>
+                            <span id="slotIndicatorText">Slot Target: Foto #1</span>
+                        </div>
+                    </div>
+
+                    <!-- Bar Kontrol Pemotretan -->
+                    <div class="p-4 bg-white flex flex-wrap items-center justify-between gap-3">
+                        <!-- Pilihan Timer -->
+                        <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+                            <span class="text-xs text-slate-500 pl-2 pr-1"><i class="fa-regular fa-clock"></i></span>
+                            <button data-timer="0" class="timer-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-800 shadow-sm transition">Instan</button>
+                            <button data-timer="3" class="timer-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">3d</button>
+                            <button data-timer="5" class="timer-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">5d</button>
+                            <button data-timer="10" class="timer-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">10d</button>
+                        </div>
+
+                        <!-- Tombol Jepret Utama -->
+                        <button id="btnCapture" class="flex-1 sm:flex-initial px-6 py-3 bg-rose-500 hover:bg-rose-600 text-white font-semibold rounded-xl shadow-md hover:shadow-rose-500/25 transition flex items-center justify-center gap-2 active:scale-95">
+                            <i class="fa-solid fa-camera text-lg"></i>
+                            <span>Ambil Foto</span>
+                        </button>
+
+                        <!-- Tombol Upload Manual -->
+                        <div>
+                            <input type="file" id="fileUploadInput" accept="image/*" multiple class="hidden">
+                            <button id="btnUploadTrigger" class="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium rounded-xl transition flex items-center gap-2">
+                                <i class="fa-solid fa-image text-indigo-500"></i>
+                                <span>Upload Galeri</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. PANEL KUSTOMISASI TEMPLATE (TABBED INTERFACE) -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="p-4 border-b border-slate-100 bg-slate-50/50">
+                        <h2 class="font-semibold text-slate-800 text-sm sm:text-base">2. Kustomisasi Template Sesuka Hati</h2>
+                    </div>
+
+                    <!-- Navigasi Tab Kustomisasi -->
+                    <div class="flex border-b border-slate-200 overflow-x-auto bg-slate-50/30">
+                        <button data-tab="tab-layout" class="custom-tab-btn active flex-1 py-3 px-4 text-xs sm:text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600 whitespace-nowrap flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-table-cells-large"></i> Tata Letak
+                        </button>
+                        <button data-tab="tab-style" class="custom-tab-btn flex-1 py-3 px-4 text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-800 border-b-2 border-transparent whitespace-nowrap flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-palette"></i> Warna & Bingkai
+                        </button>
+                        <button data-tab="tab-text" class="custom-tab-btn flex-1 py-3 px-4 text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-800 border-b-2 border-transparent whitespace-nowrap flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-font"></i> Teks & Font
+                        </button>
+                        <button data-tab="tab-filter" class="custom-tab-btn flex-1 py-3 px-4 text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-800 border-b-2 border-transparent whitespace-nowrap flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Filter & Stiker
+                        </button>
+                    </div>
+
+                    <!-- Konten Tab -->
+                    <div class="p-5">
+                        
+                        <!-- TAB 1: TATA LETAK (LAYOUT) -->
+                        <div id="tab-layout" class="custom-tab-content grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                            <!-- Strip 1x3 -->
+                            <button data-layout="strip3" class="layout-card active p-3 rounded-xl border-2 border-indigo-600 bg-indigo-50/50 flex flex-col items-center gap-2 transition hover:border-indigo-400">
+                                <div class="w-10 h-16 bg-white border border-slate-300 rounded p-1 flex flex-col gap-1 shadow-xs">
+                                    <div class="flex-1 bg-indigo-200 rounded-xs"></div>
+                                    <div class="flex-1 bg-indigo-200 rounded-xs"></div>
+                                    <div class="flex-1 bg-indigo-200 rounded-xs"></div>
+                                </div>
+                                <span class="text-xs font-semibold text-slate-800 text-center">Strip 1×3</span>
+                            </button>
+
+                            <!-- Strip 1x4 -->
+                            <button data-layout="strip4" class="layout-card p-3 rounded-xl border-2 border-slate-200 bg-white flex flex-col items-center gap-2 transition hover:border-indigo-400">
+                                <div class="w-9 h-16 bg-white border border-slate-300 rounded p-1 flex flex-col gap-0.5 shadow-xs">
+                                    <div class="flex-1 bg-slate-200 rounded-xs"></div>
+                                    <div class="flex-1 bg-slate-200 rounded-xs"></div>
+                                    <div class="flex-1 bg-slate-200 rounded-xs"></div>
+                                    <div class="flex-1 bg-slate-200 rounded-xs"></div>
+                                </div>
+                                <span class="text-xs font-medium text-slate-700 text-center">Strip 1×4</span>
+                            </button>
+
+                            <!-- Polaroid Single -->
+                            <button data-layout="polaroid" class="layout-card p-3 rounded-xl border-2 border-slate-200 bg-white flex flex-col items-center gap-2 transition hover:border-indigo-400">
+                                <div class="w-12 h-16 bg-white border border-slate-300 rounded p-1.5 pb-4 flex flex-col shadow-xs">
+                                    <div class="flex-1 bg-slate-200 rounded-xs"></div>
+                                </div>
+                                <span class="text-xs font-medium text-slate-700 text-center">Polaroid</span>
+                            </button>
+
+                            <!-- Grid 2x2 -->
+                            <button data-layout="grid2x2" class="layout-card p-3 rounded-xl border-2 border-slate-200 bg-white flex flex-col items-center gap-2 transition hover:border-indigo-400">
+                                <div class="w-14 h-16 bg-white border border-slate-300 rounded p-1 pb-2.5 grid grid-cols-2 gap-1 shadow-xs">
+                                    <div class="bg-slate-200 rounded-xs"></div>
+                                    <div class="bg-slate-200 rounded-xs"></div>
+                                    <div class="bg-slate-200 rounded-xs"></div>
+                                    <div class="bg-slate-200 rounded-xs"></div>
+                                </div>
+                                <span class="text-xs font-medium text-slate-700 text-center">Grid 2×2</span>
+                            </button>
+
+                            <!-- Collage 3 -->
+                            <button data-layout="collage3" class="layout-card p-3 rounded-xl border-2 border-slate-200 bg-white flex flex-col items-center gap-2 transition hover:border-indigo-400">
+                                <div class="w-14 h-16 bg-white border border-slate-300 rounded p-1 pb-2.5 flex flex-col gap-1 shadow-xs">
+                                    <div class="h-3/5 bg-slate-200 rounded-xs"></div>
+                                    <div class="h-2/5 grid grid-cols-2 gap-1">
+                                        <div class="bg-slate-200 rounded-xs"></div>
+                                        <div class="bg-slate-200 rounded-xs"></div>
+                                    </div>
+                                </div>
+                                <span class="text-xs font-medium text-slate-700 text-center">Kolase 3</span>
+                            </button>
+                        </div>
+
+                        <!-- TAB 2: WARNA & BINGKAI -->
+                        <div id="tab-style" class="custom-tab-content hidden space-y-5">
+                            <!-- Bagian Baru: Upload Bingkai / Foto Custom -->
+                            <div class="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-100 space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <label class="text-xs font-bold text-indigo-950 uppercase tracking-wider flex items-center gap-1.5">
+                                        <i class="fa-solid fa-image text-indigo-600"></i>
+                                        <span>Bingkai Foto Custom (Upload Sendiri)</span>
+                                    </label>
+                                    <button id="btnRemoveCustomFrame" class="hidden text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline">
+                                        <i class="fa-solid fa-trash-can mr-1"></i>Hapus Bingkai
+                                    </button>
+                                </div>
+
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <input type="file" id="customFrameInput" accept="image/*" class="hidden">
+                                    <button id="btnUploadCustomFrame" type="button" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-xs transition flex items-center gap-2">
+                                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                                        <span>Pilih Gambar Bingkai</span>
+                                    </button>
+                                    <span id="customFrameFileName" class="text-xs text-slate-500 truncate max-w-[180px]">Belum ada bingkai dipilih</span>
+                                </div>
+
+                                <!-- Opsi Pengaturan Bingkai Custom (Muncul saat gambar diunggah) -->
+                                <div id="customFrameControls" class="hidden pt-2.5 border-t border-indigo-200/60 space-y-3">
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <!-- Mode Lapisan: Background vs Overlay -->
+                                        <div>
+                                            <span class="block text-[11px] font-semibold text-slate-700 mb-1">Posisi Lapisan Bingkai</span>
+                                            <div class="grid grid-cols-2 gap-1 bg-white p-1 rounded-lg border border-slate-200">
+                                                <button type="button" data-fmode="background" class="fmode-btn active py-1 px-2 rounded text-[11px] font-semibold bg-indigo-600 text-white transition">Latar Belakang</button>
+                                                <button type="button" data-fmode="overlay" class="fmode-btn py-1 px-2 rounded text-[11px] font-medium text-slate-600 hover:text-slate-900 transition">Overlay Atas</button>
+                                            </div>
+                                        </div>
+
+                                        <!-- Penyesuaian Ukuran: Cover vs Stretch -->
+                                        <div>
+                                            <span class="block text-[11px] font-semibold text-slate-700 mb-1">Penyesuaian Ukuran</span>
+                                            <div class="grid grid-cols-2 gap-1 bg-white p-1 rounded-lg border border-slate-200">
+                                                <button type="button" data-ffit="cover" class="ffit-btn active py-1 px-2 rounded text-[11px] font-semibold bg-indigo-600 text-white transition">Penuh (Cover)</button>
+                                                <button type="button" data-ffit="stretch" class="ffit-btn py-1 px-2 rounded text-[11px] font-medium text-slate-600 hover:text-slate-900 transition">Regang (Stretch)</button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Slider Opasitas Bingkai -->
+                                    <div>
+                                        <div class="flex justify-between text-[11px] font-medium text-slate-700 mb-1">
+                                            <span>Transparansi / Opasitas Gambar Bingkai</span>
+                                            <span id="frameOpacityLabel" class="text-indigo-600 font-semibold">100%</span>
+                                        </div>
+                                        <input type="range" id="frameOpacitySlider" min="15" max="100" value="100" class="w-full accent-indigo-600 cursor-pointer">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2.5">Warna Latar & Preset Estetis</label>
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <!-- Color Picker Bebas -->
+                                    <label class="relative w-9 h-9 rounded-full border-2 border-slate-300 overflow-hidden cursor-pointer shadow-xs flex items-center justify-center bg-gradient-to-tr from-pink-500 via-amber-400 to-cyan-500" title="Pilih Warna Kustom">
+                                        <input type="color" id="bgColorPicker" value="#ffffff" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">
+                                        <i class="fa-solid fa-eye-dropper text-white text-xs drop-shadow"></i>
+                                    </label>
+                                    
+                                    <!-- Preset Solid & Gradasi -->
+                                    <button data-bg="solid:#ffffff" data-text="#1e293b" class="bg-preset-btn w-9 h-9 rounded-full border-2 border-indigo-600 bg-white shadow-xs" title="Putih Klasik"></button>
+                                    <button data-bg="solid:#18181b" data-text="#f8fafc" class="bg-preset-btn w-9 h-9 rounded-full border border-slate-300 bg-zinc-900 shadow-xs" title="Hitam Elegan"></button>
+                                    <button data-bg="solid:#ffe4e6" data-text="#881337" class="bg-preset-btn w-9 h-9 rounded-full border border-slate-300 bg-rose-100 shadow-xs" title="Pastel Pink"></button>
+                                    <button data-bg="solid:#e0f2fe" data-text="#0c4a6e" class="bg-preset-btn w-9 h-9 rounded-full border border-slate-300 bg-sky-100 shadow-xs" title="Pastel Biru"></button>
+                                    <button data-bg="solid:#fef3c7" data-text="#78350f" class="bg-preset-btn w-9 h-9 rounded-full border border-slate-300 bg-amber-100 shadow-xs" title="Krem Vintage"></button>
+                                    <button data-bg="solid:#dcfce7" data-text="#14532d" class="bg-preset-btn w-9 h-9 rounded-full border border-slate-300 bg-emerald-100 shadow-xs" title="Matcha Pastel"></button>
+                                    <button data-bg="gradient:#fbcfe8,#ddd6fe" data-text="#4c1d95" class="bg-preset-btn w-9 h-9 rounded-full border border-slate-300 bg-gradient-to-br from-pink-200 to-violet-200 shadow-xs" title="Gradasi Cotton Candy"></button>
+                                    <button data-bg="gradient:#fed7aa,#fecdd3" data-text="#881337" class="bg-preset-btn w-9 h-9 rounded-full border border-slate-300 bg-gradient-to-br from-orange-200 to-rose-200 shadow-xs" title="Gradasi Sunset"></button>
+                                    <button data-bg="gradient:#1e1b4b,#312e81" data-text="#e0e7ff" class="bg-preset-btn w-9 h-9 rounded-full border border-slate-300 bg-gradient-to-br from-indigo-950 to-indigo-800 shadow-xs" title="Midnight Galaxy"></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- TAB 3: TEKS & FONT -->
+                        <div id="tab-text" class="custom-tab-content hidden space-y-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Judul Utama / Caption</label>
+                                    <input type="text" id="inputTitle" value="SNAPSTUDIO MEMORIES" maxlength="35" placeholder="Ketik judul acara..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Sub-teks / Tanggal</label>
+                                    <div class="flex gap-1.5">
+                                        <input type="text" id="inputSubtitle" value="" maxlength="40" placeholder="Tanggal atau lokasi..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                        <button id="btnAutoDate" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs whitespace-nowrap" title="Isi Tanggal Hari Ini">
+                                            <i class="fa-regular fa-calendar"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                                <!-- Pilihan Font -->
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Gaya Huruf (Font)</label>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button data-font="sans" class="font-btn active py-2 px-3 rounded-xl border-2 border-indigo-600 bg-indigo-50/50 text-xs font-sans font-semibold text-slate-800">Modern Sans</button>
+                                        <button data-font="serif" class="font-btn py-2 px-3 rounded-xl border border-slate-200 text-xs font-serif font-semibold text-slate-700">Klasik Serif</button>
+                                        <button data-font="script" class="font-btn py-2 px-3 rounded-xl border border-slate-200 text-sm font-script font-bold text-slate-700">Handwritten</button>
+                                        <button data-font="mono" class="font-btn py-2 px-3 rounded-xl border border-slate-200 text-xs font-mono font-semibold text-slate-700">Retro Mono</button>
+                                    </div>
+                                </div>
+
+                                <!-- Warna Teks -->
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Warna Teks</label>
+                                    <div class="flex items-center gap-2.5 mt-2">
+                                        <input type="color" id="textColorPicker" value="#1e293b" class="w-9 h-9 rounded-lg border border-slate-300 cursor-pointer">
+                                        <button data-tcolor="#1e293b" class="tcolor-preset w-7 h-7 rounded-full bg-slate-800 border border-slate-300"></button>
+                                        <button data-tcolor="#ffffff" class="tcolor-preset w-7 h-7 rounded-full bg-white border border-slate-300"></button>
+                                        <button data-tcolor="#e11d48" class="tcolor-preset w-7 h-7 rounded-full bg-rose-600 border border-slate-300"></button>
+                                        <button data-tcolor="#4f46e5" class="tcolor-preset w-7 h-7 rounded-full bg-indigo-600 border border-slate-300"></button>
+                                        <button data-tcolor="#d97706" class="tcolor-preset w-7 h-7 rounded-full bg-amber-600 border border-slate-300"></button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- TAB 4: FILTER & STIKER -->
+                        <div id="tab-filter" class="custom-tab-content hidden space-y-5">
+                            <!-- Filter Foto -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">Filter Warna Foto</label>
+                                <div class="flex flex-wrap gap-2">
+                                    <button data-filter="none" class="filter-btn active px-3.5 py-2 rounded-xl border-2 border-indigo-600 bg-indigo-50/50 text-xs font-semibold text-slate-800">Normal</button>
+                                    <button data-filter="grayscale" class="filter-btn px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50">Hitam Putih (B&W)</button>
+                                    <button data-filter="sepia" class="filter-btn px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50">Vintage Sepia</button>
+                                    <button data-filter="warm" class="filter-btn px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50">Retro Warm</button>
+                                    <button data-filter="cool" class="filter-btn px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50">Cool Tone</button>
+                                </div>
+                            </div>
+
+                            <!-- Stiker & Dekorasi -->
+                            <div class="pt-3 border-t border-slate-100">
+                                <div class="flex items-center justify-between mb-2">
+                                    <label class="text-xs font-semibold text-slate-700 uppercase tracking-wider">Tempel Stiker Lucu</label>
+                                    <button id="btnClearStickers" class="text-xs text-rose-500 hover:underline font-medium">Hapus Semua Stiker</button>
+                                </div>
+                                <p class="text-[11px] text-slate-500 mb-2.5">Klik stiker di bawah untuk menempelkannya pada frame. Klik stiker di preview untuk menghapusnya.</p>
+                                <div class="flex flex-wrap gap-2" id="stickerPalette">
+                                    <button data-sticker="✨" class="sticker-add-btn w-10 h-10 text-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 rounded-xl transition active:scale-90">✨</button>
+                                    <button data-sticker="💖" class="sticker-add-btn w-10 h-10 text-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 rounded-xl transition active:scale-90">💖</button>
+                                    <button data-sticker="🕶️" class="sticker-add-btn w-10 h-10 text-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 rounded-xl transition active:scale-90">🕶️</button>
+                                    <button data-sticker="👑" class="sticker-add-btn w-10 h-10 text-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 rounded-xl transition active:scale-90">👑</button>
+                                    <button data-sticker="🌸" class="sticker-add-btn w-10 h-10 text-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 rounded-xl transition active:scale-90">🌸</button>
+                                    <button data-sticker="🦋" class="sticker-add-btn w-10 h-10 text-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 rounded-xl transition active:scale-90">🦋</button>
+                                    <button data-sticker="🎀" class="sticker-add-btn w-10 h-10 text-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 rounded-xl transition active:scale-90">🎀</button>
+                                    <button data-sticker="🔥" class="sticker-add-btn w-10 h-10 text-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 rounded-xl transition active:scale-90">🔥</button>
+                                    <button data-sticker="📸" class="sticker-add-btn w-10 h-10 text-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 rounded-xl transition active:scale-90">📸</button>
+                                    <button data-sticker="🥳" class="sticker-add-btn w-10 h-10 text-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 rounded-xl transition active:scale-90">🥳</button>
+                                    <button data-sticker="XOXO" class="sticker-add-btn px-2.5 h-10 text-xs font-extrabold text-rose-500 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition active:scale-90">XOXO</button>
+                                    <button data-sticker="BESTIES" class="sticker-add-btn px-2.5 h-10 text-xs font-extrabold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition active:scale-90">BESTIES</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+            </div>
+
+            <!-- KOLOM KANAN: Live Preview & Manajemen Slot Foto (5 Kolom di Desktop) -->
+            <div class="lg:col-span-5 flex flex-col gap-4 lg:sticky lg:top-22">
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                    <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                        <div>
+                            <h2 class="font-semibold text-slate-800 text-sm sm:text-base">Live Preview Photobooth</h2>
+                            <p class="text-[11px] text-slate-500">Klik slot foto untuk memilih target atau hapus (retake)</p>
+                        </div>
+                        <span id="photoCounterBadge" class="px-2.5 py-1 bg-indigo-50 text-indigo-600 font-semibold text-xs rounded-full">0 / 3 Foto</span>
+                    </div>
+
+                    <!-- Area Render Preview Interaktif -->
+                    <div class="p-6 preview-bg-pattern flex items-center justify-center min-h-[420px] overflow-auto">
+                        
+                        <!-- FRAME PHOTOBOOTH DINAMIS -->
+                        <div id="photoboothFrame" class="relative shadow-xl transition-all duration-300 flex flex-col justify-between select-none overflow-hidden" style="background-color: #ffffff; padding: 26px; width: 280px;">
+                            
+                            <!-- Layer Gambar Bingkai Custom (Background Mode) -->
+                            <img id="customFrameBgImg" class="hidden absolute inset-0 w-full h-full pointer-events-none z-0" alt="Custom Frame Background">
+
+                            <!-- Ruang Kosong (Space) di Bagian Atas Bingkai -->
+                            <div id="frameTopSpace" class="relative z-10 w-full shrink-0" style="height: 28px;"></div>
+
+                            <!-- Container Grid Foto -->
+                            <div id="photoSlotsContainer" class="relative z-10 w-full grid gap-3">
+                                <!-- Diisi secara dinamis oleh JavaScript -->
+                            </div>
+
+                            <!-- Area Teks Bawah (Footer Frame) -->
+                            <div id="frameFooterText" class="relative z-20 pt-4 pb-1 text-center transition-colors duration-200" style="color: #1e293b;">
+                                <p id="previewTitle" contenteditable="true" spellcheck="false" class="font-bold text-base tracking-wide uppercase outline-none focus:ring-1 focus:ring-indigo-400 rounded px-1">SNAPSTUDIO MEMORIES</p>
+                                <p id="previewSubtitle" contenteditable="true" spellcheck="false" class="text-xs opacity-75 mt-0.5 outline-none focus:ring-1 focus:ring-indigo-400 rounded px-1"></p>
+                            </div>
+
+                            <!-- Layer Gambar Bingkai Custom (Overlay PNG Mode di atas foto) -->
+                            <img id="customFrameOverlayImg" class="hidden absolute inset-0 w-full h-full pointer-events-none z-20" alt="Custom Frame Overlay">
+
+                            <!-- Layer Stiker Overlay -->
+                            <div id="stickersOverlayLayer" class="absolute inset-0 pointer-events-none overflow-hidden z-30">
+                                <!-- Stiker ditempel di sini -->
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Footer Aksi Cepat Preview -->
+                    <div class="p-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <button id="btnClearPhotos" class="px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition flex items-center gap-1.5">
+                            <i class="fa-regular fa-trash-can"></i>
+                            <span>Hapus Semua Foto</span>
+                        </button>
+                        <button id="btnDownloadBottom" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition flex items-center gap-2 shadow-xs">
+                            <i class="fa-solid fa-download"></i>
+                            <span>Simpan PNG HD</span>
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Canvas Tersembunyi untuk Rendering Resolusi Tinggi -->
+    <canvas id="exportCanvas" class="hidden"></canvas>
+
+    <!-- LOGIKA JAVASCRIPT APLIKASI -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // ==========================================
+            // 1. STATE & KONFIGURASI APLIKASI
+            // ==========================================
+            const layoutsConfig = {
+                strip3: { name: 'Strip 1x3', slots: 3, width: 280, exportWidth: 900, cols: 1, aspect: '4/3' },
+                strip4: { name: 'Strip 1x4', slots: 4, width: 250, exportWidth: 850, cols: 1, aspect: '4/3' },
+                polaroid: { name: 'Polaroid', slots: 1, width: 320, exportWidth: 1080, cols: 1, aspect: '1/1' },
+                grid2x2: { name: 'Grid 2x2', slots: 4, width: 360, exportWidth: 1200, cols: 2, aspect: '1/1' },
+                collage3: { name: 'Kolase 3', slots: 3, width: 350, exportWidth: 1200, cols: 2, aspect: 'custom' }
+            };
+
+            const state = {
+                layout: 'strip3',
+                photos: [null, null, null], // Menyimpan DataURL gambar
+                activeSlot: 0,
+                facingMode: 'user', // 'user' (depan) atau 'environment' (belakang)
+                isMirrored: true,
+                timer: 0,
+                isCountingDown: false,
+                bgType: 'solid', // 'solid' atau 'gradient'
+                bgValue: '#ffffff',
+                gradientColors: ['#ffffff', '#ffffff'],
+                customFrameImage: null, // DataURL gambar bingkai kustom
+                customFrameMode: 'background', // 'background' atau 'overlay'
+                customFrameFit: 'cover', // 'cover' atau 'stretch'
+                customFrameOpacity: 1, // 0.15 - 1.0
+                topSpace: 28, // Ruang kosong tambahan di bagian atas frame
+                padding: 26,
+                borderRadius: 18,
+                title: 'SNAPSTUDIO MEMORIES',
+                subtitle: '',
+                fontFamily: 'sans', // 'sans', 'serif', 'script', 'mono'
+                textColor: '#1e293b',
+                filter: 'none', // 'none', 'grayscale', 'sepia', 'warm', 'cool'
+                stickers: [], // Array objek { id, text, xPercent, yPercent, rotation }
+                currentStream: null
+            };
+
+            // Format tanggal otomatis Bahasa Indonesia
+            const getFormattedDate = () => {
+                const options = { day: 'numeric', month: 'long', year: 'numeric' };
+                return new Date().toLocaleDateString('id-ID', options);
+            };
+            state.subtitle = getFormattedDate();
+
+            // ==========================================
+            // 2. REFERENSI ELEMEN DOM
+            // ==========================================
+            const videoEl = document.getElementById('videoElement');
+            const cameraSelect = document.getElementById('cameraSelect');
+            const cameraPlaceholder = document.getElementById('cameraPlaceholder');
+            const camStatusDot = document.getElementById('camStatusDot');
+            const btnSwitchFacing = document.getElementById('btnSwitchFacing');
+            const btnMirror = document.getElementById('btnMirror');
+            const btnCapture = document.getElementById('btnCapture');
+            const countdownOverlay = document.getElementById('countdownOverlay');
+            const countdownText = document.getElementById('countdownText');
+            const flashOverlay = document.getElementById('flashOverlay');
+            const fileUploadInput = document.getElementById('fileUploadInput');
+            const btnUploadTrigger = document.getElementById('btnUploadTrigger');
+            
+            const photoboothFrame = document.getElementById('photoboothFrame');
+            const frameTopSpace = document.getElementById('frameTopSpace');
+            const photoSlotsContainer = document.getElementById('photoSlotsContainer');
+            const frameFooterText = document.getElementById('frameFooterText');
+            const previewTitle = document.getElementById('previewTitle');
+            const previewSubtitle = document.getElementById('previewSubtitle');
+            const stickersOverlayLayer = document.getElementById('stickersOverlayLayer');
+            const photoCounterBadge = document.getElementById('photoCounterBadge');
+            const slotIndicatorText = document.getElementById('slotIndicatorText');
+            
+            const bgColorPicker = document.getElementById('bgColorPicker');
+            const inputTitle = document.getElementById('inputTitle');
+            const inputSubtitle = document.getElementById('inputSubtitle');
+            const textColorPicker = document.getElementById('textColorPicker');
+            const exportCanvas = document.getElementById('exportCanvas');
+
+            const customFrameInput = document.getElementById('customFrameInput');
+            const btnUploadCustomFrame = document.getElementById('btnUploadCustomFrame');
+            const btnRemoveCustomFrame = document.getElementById('btnRemoveCustomFrame');
+            const customFrameFileName = document.getElementById('customFrameFileName');
+            const customFrameControls = document.getElementById('customFrameControls');
+            const frameOpacitySlider = document.getElementById('frameOpacitySlider');
+            const customFrameBgImg = document.getElementById('customFrameBgImg');
+            const customFrameOverlayImg = document.getElementById('customFrameOverlayImg');
+
+            // ==========================================
+            // 3. SISTEM NOTIFIKASI TOAST
+            // ==========================================
+            function showToast(message, type = 'info') {
+                const container = document.getElementById('toastContainer');
+                const toast = document.createElement('div');
+                const colors = {
+                    info: 'bg-slate-800 text-white',
+                    success: 'bg-emerald-600 text-white',
+                    error: 'bg-rose-600 text-white'
+                };
+                const icons = {
+                    info: 'fa-circle-info',
+                    success: 'fa-circle-check',
+                    error: 'fa-triangle-exclamation'
+                };
+                
+                toast.className = `${colors[type]} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2.5 transition-all duration-300 transform translate-y-0 opacity-100`;
+                toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
+                container.appendChild(toast);
+
+                setTimeout(() => {
+                    toast.classList.add('opacity-0', 'translate-y-2');
+                    setTimeout(() => toast.remove(), 300);
+                }, 3000);
+            }
+
+            // ==========================================
+            // 4. MANAJEMEN KAMERA (DEPAN & BELAKANG)
+            // ==========================================
+            async function getCameraDevices(activeTrack = null) {
+                try {
+                    const devices = await navigator.mediaDevices.enumerateDevices();
+                    const videoDevices = devices.filter(d => d.kind === 'videoinput');
+                    cameraSelect.innerHTML = '';
+                    
+                    if (videoDevices.length === 0) {
+                        cameraSelect.innerHTML = '<option value="">Kamera tidak ditemukan</option>';
+                        return;
+                    }
+
+                    const activeDeviceId = activeTrack?.getSettings()?.deviceId;
+
+                    videoDevices.forEach((device, idx) => {
+                        const option = document.createElement('option');
+                        option.value = device.deviceId;
+                        const labelLower = (device.label || '').toLowerCase();
+                        let fallbackLabel = `Kamera ${idx + 1}`;
+                        if (labelLower.includes('back') || labelLower.includes('rear') || labelLower.includes('environment')) {
+                            fallbackLabel = device.label || `Kamera Belakang ${idx + 1}`;
+                        } else if (labelLower.includes('front') || labelLower.includes('user')) {
+                            fallbackLabel = device.label || `Kamera Depan ${idx + 1}`;
+                        }
+                        option.text = device.label || fallbackLabel;
+                        if (activeDeviceId && device.deviceId === activeDeviceId) {
+                            option.selected = true;
+                        }
+                        cameraSelect.appendChild(option);
+                    });
+                } catch (err) {
+                    console.warn('Gagal mendeteksi daftar kamera:', err);
+                }
+            }
+
+            function setMirrorState(shouldMirror) {
+                state.isMirrored = shouldMirror;
+                videoEl.classList.toggle('mirror-video', state.isMirrored);
+                btnMirror.classList.toggle('bg-indigo-600', state.isMirrored);
+                btnMirror.classList.toggle('text-white', state.isMirrored);
+                btnMirror.classList.toggle('bg-indigo-50', !state.isMirrored);
+                btnMirror.classList.toggle('text-indigo-600', !state.isMirrored);
+            }
+
+            async function startCamera(deviceId = null, preferredFacing = null) {
+                if (state.currentStream) {
+                    state.currentStream.getTracks().forEach(track => track.stop());
+                }
+
+                const targetFacing = preferredFacing || state.facingMode;
+                const constraints = {
+                    video: deviceId 
+                        ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 960 } }
+                        : { facingMode: { ideal: targetFacing }, width: { ideal: 1280 }, height: { ideal: 960 } },
+                    audio: false
+                };
+
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                    state.currentStream = stream;
+                    videoEl.srcObject = stream;
+                    cameraPlaceholder.classList.add('hidden');
+                    camStatusDot.classList.replace('bg-rose-500', 'bg-emerald-500');
+
+                    const videoTrack = stream.getVideoTracks()[0];
+                    const settings = videoTrack?.getSettings ? videoTrack.getSettings() : {};
+                    const labelLower = (videoTrack?.label || '').toLowerCase();
+
+                    // Deteksi otomatis apakah kamera yang aktif adalah kamera belakang
+                    const isBackCamera = settings.facingMode === 'environment' || 
+                                         (targetFacing === 'environment' && !deviceId) ||
+                                         labelLower.includes('back') || 
+                                         labelLower.includes('rear') || 
+                                         labelLower.includes('environment');
+
+                    state.facingMode = isBackCamera ? 'environment' : 'user';
+                    // Kamera belakang otomatis non-mirror agar tulisan tidak terbalik
+                    setMirrorState(!isBackCamera);
+
+                    await getCameraDevices(videoTrack);
+                    if (deviceId) cameraSelect.value = deviceId;
+                } catch (err) {
+                    console.error('Error akses kamera:', err);
+                    cameraPlaceholder.classList.remove('hidden');
+                    camStatusDot.classList.replace('bg-emerald-500', 'bg-rose-500');
+                }
+            }
+
+            cameraSelect.addEventListener('change', (e) => {
+                if (e.target.value) startCamera(e.target.value);
+            });
+
+            // Tombol cepat tukar Kamera Depan <-> Kamera Belakang
+            btnSwitchFacing.addEventListener('click', async () => {
+                const nextFacing = state.facingMode === 'user' ? 'environment' : 'user';
+                await startCamera(null, nextFacing);
+                showToast(
+                    state.facingMode === 'environment' 
+                        ? 'Beralih ke Kamera Belakang' 
+                        : 'Beralih ke Kamera Depan',
+                    'info'
+                );
+            });
+
+            document.getElementById('btnRetryCam').addEventListener('click', () => startCamera());
+
+            // Toggle efek cermin manual
+            btnMirror.addEventListener('click', () => {
+                setMirrorState(!state.isMirrored);
+            });
+
+            // Pilihan Timer
+            document.querySelectorAll('.timer-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.timer-btn').forEach(b => {
+                        b.classList.remove('bg-white', 'text-slate-800', 'shadow-sm');
+                        b.classList.add('text-slate-600');
+                    });
+                    btn.classList.add('bg-white', 'text-slate-800', 'shadow-sm');
+                    btn.classList.remove('text-slate-600');
+                    state.timer = parseInt(btn.dataset.timer, 10);
+                });
+            });
+
+            // Fungsi CSS Filter String
+            function getCssFilterString(filterName) {
+                switch (filterName) {
+                    case 'grayscale': return 'grayscale(100%) contrast(1.1)';
+                    case 'sepia': return 'sepia(80%) contrast(1.05) brightness(0.95)';
+                    case 'warm': return 'sepia(25%) saturate(1.4) brightness(1.05)';
+                    case 'cool': return 'hue-rotate(15deg) saturate(1.1) brightness(1.05) contrast(1.05)';
+                    default: return 'none';
+                }
+            }
+
+            // ==========================================
+            // 5. PENGAMBILAN FOTO & UPLOAD GALERI
+            // ==========================================
+            function triggerFlash() {
+                flashOverlay.classList.remove('hidden');
+                flashOverlay.classList.add('camera-flash');
+                setTimeout(() => {
+                    flashOverlay.classList.add('hidden');
+                    flashOverlay.classList.remove('camera-flash');
+                }, 400);
+            }
+
+            function captureFrameFromVideo() {
+                if (!videoEl.srcObject) {
+                    showToast('Kamera belum aktif! Silakan upload foto dari galeri.', 'error');
+                    return;
+                }
+
+                triggerFlash();
+
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = videoEl.videoWidth || 800;
+                tempCanvas.height = videoEl.videoHeight || 600;
+                const ctx = tempCanvas.getContext('2d');
+
+                // Terapkan efek cermin jika aktif
+                if (state.isMirrored) {
+                    ctx.translate(tempCanvas.width, 0);
+                    ctx.scale(-1, 1);
+                }
+
+                ctx.drawImage(videoEl, 0, 0, tempCanvas.width, tempCanvas.height);
+                const dataUrl = tempCanvas.toDataURL('image/png');
+                assignPhotoToSlot(dataUrl);
+            }
+
+            function assignPhotoToSlot(dataUrl) {
+                state.photos[state.activeSlot] = dataUrl;
+                
+                // Cari slot kosong berikutnya secara otomatis
+                const nextEmpty = state.photos.findIndex(p => p === null);
+                if (nextEmpty !== -1) {
+                    state.activeSlot = nextEmpty;
+                } else {
+                    // Jika semua penuh, geser ke slot berikutnya secara berputar
+                    state.activeSlot = (state.activeSlot + 1) % state.photos.length;
+                }
+
+                renderPreview();
+            }
+
+            btnCapture.addEventListener('click', () => {
+                if (state.isCountingDown) return;
+
+                if (state.timer === 0) {
+                    captureFrameFromVideo();
+                } else {
+                    state.isCountingDown = true;
+                    let count = state.timer;
+                    countdownText.textContent = count;
+                    countdownOverlay.classList.remove('hidden');
+
+                    const interval = setInterval(() => {
+                        count--;
+                        if (count > 0) {
+                            countdownText.textContent = count;
+                        } else {
+                            clearInterval(interval);
+                            countdownOverlay.classList.add('hidden');
+                            state.isCountingDown = false;
+                            captureFrameFromVideo();
+                        }
+                    }, 1000);
+                }
+            });
+
+            // Upload Foto Manual dari Perangkat
+            btnUploadTrigger.addEventListener('click', () => fileUploadInput.click());
+
+            fileUploadInput.addEventListener('change', (e) => {
+                const files = Array.from(e.target.files);
+                if (!files.length) return;
+
+                files.forEach(file => {
+                    if (!file.type.startsWith('image/')) return;
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        assignPhotoToSlot(ev.target.result);
+                    };
+                    reader.readAsDataURL(file);
+                });
+
+                fileUploadInput.value = '';
+                showToast(`${files.length} foto berhasil dimuat!`, 'success');
+            });
+
+            // ==========================================
+            // 6. RENDER LIVE PREVIEW INTERAKTIF
+            // ==========================================
+            function renderPreview() {
+                const cfg = layoutsConfig[state.layout];
+                
+                // Update ukuran, space atas & background frame
+                photoboothFrame.style.width = `${cfg.width}px`;
+                photoboothFrame.style.padding = `${state.padding}px`;
+                frameTopSpace.style.height = `${state.topSpace}px`;
+                
+                if (state.bgType === 'solid') {
+                    photoboothFrame.style.background = state.bgValue;
+                } else {
+                    photoboothFrame.style.background = `linear-gradient(135deg, ${state.gradientColors[0]}, ${state.gradientColors[1]})`;
+                }
+
+                // Update Tampilan Gambar Bingkai Custom (Background vs Overlay)
+                if (state.customFrameImage) {
+                    const objectFitClass = state.customFrameFit === 'cover' ? 'object-cover' : 'object-fill';
+                    if (state.customFrameMode === 'background') {
+                        customFrameBgImg.src = state.customFrameImage;
+                        customFrameBgImg.className = `absolute inset-0 w-full h-full pointer-events-none z-0 ${objectFitClass}`;
+                        customFrameBgImg.style.opacity = state.customFrameOpacity;
+                        customFrameOverlayImg.classList.add('hidden');
+                    } else {
+                        customFrameOverlayImg.src = state.customFrameImage;
+                        customFrameOverlayImg.className = `absolute inset-0 w-full h-full pointer-events-none z-20 ${objectFitClass}`;
+                        customFrameOverlayImg.style.opacity = state.customFrameOpacity;
+                        customFrameBgImg.classList.add('hidden');
+                    }
+                } else {
+                    customFrameBgImg.classList.add('hidden');
+                    customFrameOverlayImg.classList.add('hidden');
+                }
+
+                // Update CSS Filter pada Video Live juga agar sinkron
+                const filterStr = getCssFilterString(state.filter);
+                videoEl.style.filter = filterStr;
+
+                // Atur Grid Container
+                photoSlotsContainer.innerHTML = '';
+                photoSlotsContainer.style.gap = `${Math.round(state.padding * 0.7)}px`;
+                
+                if (state.layout === 'grid2x2') {
+                    photoSlotsContainer.className = 'w-full grid grid-cols-2';
+                } else if (state.layout === 'collage3') {
+                    photoSlotsContainer.className = 'w-full grid grid-cols-2';
+                } else {
+                    photoSlotsContainer.className = 'w-full grid grid-cols-1';
+                }
+
+                // Render setiap slot foto
+                state.photos.forEach((photoData, index) => {
+                    const slotEl = document.createElement('div');
+                    const isTarget = index === state.activeSlot;
+                    
+                    // Pengaturan rasio aspek per layout
+                    let aspectClass = 'aspect-[4/3]';
+                    let colSpanClass = '';
+                    if (state.layout === 'polaroid' || state.layout === 'grid2x2') {
+                        aspectClass = 'aspect-square';
+                    } else if (state.layout === 'collage3') {
+                        if (index === 0) {
+                            colSpanClass = 'col-span-2';
+                            aspectClass = 'aspect-[16/10]';
+                        } else {
+                            aspectClass = 'aspect-square';
+                        }
+                    }
+
+                    slotEl.className = `relative overflow-hidden bg-slate-200/80 group cursor-pointer transition-all ${aspectClass} ${colSpanClass} ${isTarget ? 'ring-2 ring-rose-500 ring-offset-2' : ''}`;
+                    slotEl.style.borderRadius = `${state.borderRadius}px`;
+
+                    if (photoData) {
+                        slotEl.innerHTML = `
+                            <img src="${photoData}" class="w-full h-full object-cover transition-all duration-200" style="filter: ${filterStr};" alt="Foto ${index + 1}">
+                            <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                                <button type="button" class="btn-retake px-2.5 py-1.5 bg-white text-slate-800 rounded-lg text-[11px] font-semibold shadow hover:bg-rose-500 hover:text-white transition" title="Hapus & Ambil Ulang">
+                                    <i class="fa-solid fa-rotate-left mr-1"></i> Retake
+                                </button>
+                            </div>
+                        `;
+
+                        // Tombol retake/hapus foto satuan
+                        slotEl.querySelector('.btn-retake').addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            state.photos[index] = null;
+                            state.activeSlot = index;
+                            renderPreview();
+                            showToast(`Foto #${index + 1} dihapus. Siap diambil ulang.`, 'info');
+                        });
+                    } else {
+                        slotEl.innerHTML = `
+                            <div class="w-full h-full flex flex-col items-center justify-center text-slate-400 p-2 text-center border-2 border-dashed ${isTarget ? 'border-rose-400 bg-rose-50/40 text-rose-500' : 'border-slate-300'}">
+                                <i class="fa-solid fa-camera text-base mb-1"></i>
+                                <span class="text-[11px] font-semibold">Foto #${index + 1}</span>
+                                ${isTarget ? '<span class="text-[9px] uppercase tracking-wider mt-0.5 font-bold">Target Aktif</span>' : ''}
+                            </div>
+                        `;
+                    }
+
+                    // Klik slot untuk memilihnya sebagai target pemotretan berikutnya
+                    slotEl.addEventListener('click', () => {
+                        state.activeSlot = index;
+                        renderPreview();
+                    });
+
+                    photoSlotsContainer.appendChild(slotEl);
+                });
+
+                // Update Teks & Font Footer
+                frameFooterText.style.color = state.textColor;
+                const fontMap = {
+                    sans: 'font-sans',
+                    serif: 'font-serif',
+                    script: 'font-script text-xl',
+                    mono: 'font-mono'
+                };
+                previewTitle.className = `${fontMap[state.fontFamily]} font-bold text-base tracking-wide uppercase outline-none focus:ring-1 focus:ring-indigo-400 rounded px-1`;
+                previewSubtitle.className = `${fontMap[state.fontFamily]} text-xs opacity-80 mt-0.5 outline-none focus:ring-1 focus:ring-indigo-400 rounded px-1`;
+
+                if (document.activeElement !== previewTitle) previewTitle.textContent = state.title;
+                if (document.activeElement !== previewSubtitle) previewSubtitle.textContent = state.subtitle;
+
+                // Update Indikator Status Slot & Counter
+                const filledCount = state.photos.filter(p => p !== null).length;
+                photoCounterBadge.textContent = `${filledCount} / ${cfg.slots} Foto`;
+                slotIndicatorText.textContent = `Slot Target: Foto #${state.activeSlot + 1}`;
+
+                renderStickers();
+            }
+
+            // ==========================================
+            // 7. MANAJEMEN STIKER INTERAKTIF
+            // ==========================================
+            function renderStickers() {
+                stickersOverlayLayer.innerHTML = '';
+                state.stickers.forEach((st, idx) => {
+                    const el = document.createElement('div');
+                    el.className = 'absolute pointer-events-auto cursor-pointer select-none transform -translate-x-1/2 -translate-y-1/2 hover:scale-125 transition-transform drop-shadow-md';
+                    el.style.left = `${st.xPercent}%`;
+                    el.style.top = `${st.yPercent}%`;
+                    el.style.transform = `translate(-50%, -50%) rotate(${st.rotation}deg)`;
+                    
+                    if (st.text.length > 2) {
+                        // Stiker badge teks (XOXO, BESTIES)
+                        el.innerHTML = `<span class="px-2 py-0.5 bg-white text-rose-600 font-black text-xs rounded-full border-2 border-rose-500 shadow-sm">${st.text}</span>`;
+                    } else {
+                        el.innerHTML = `<span class="text-2xl sm:text-3xl">${st.text}</span>`;
+                    }
+
+                    el.title = 'Klik untuk menghapus stiker ini';
+                    el.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        state.stickers.splice(idx, 1);
+                        renderStickers();
+                    });
+
+                    stickersOverlayLayer.appendChild(el);
+                });
+            }
+
+            document.querySelectorAll('.sticker-add-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const stickerChar = btn.dataset.sticker;
+                    // Tempatkan stiker di posisi acak yang estetis di area pinggir/sudut frame
+                    const positions = [
+                        { x: 12, y: 8 }, { x: 88, y: 10 }, { x: 10, y: 48 },
+                        { x: 90, y: 52 }, { x: 14, y: 88 }, { x: 86, y: 86 },
+                        { x: 50, y: 6 }, { x: 22, y: 92 }, { x: 78, y: 92 }
+                    ];
+                    const pos = positions[state.stickers.length % positions.length];
+                    const randomRot = Math.floor(Math.random() * 30) - 15;
+
+                    state.stickers.push({
+                        id: Date.now(),
+                        text: stickerChar,
+                        xPercent: pos.x + (Math.random() * 6 - 3),
+                        yPercent: pos.y + (Math.random() * 6 - 3),
+                        rotation: randomRot
+                    });
+                    renderStickers();
+                });
+            });
+
+            document.getElementById('btnClearStickers').addEventListener('click', () => {
+                state.stickers = [];
+                renderStickers();
+            });
+
+            // ==========================================
+            // 8. EVENT LISTENERS KUSTOMISASI UI
+            // ==========================================
+            // Navigasi Tab
+            document.querySelectorAll('.custom-tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.custom-tab-btn').forEach(b => {
+                        b.classList.remove('active', 'text-indigo-600', 'border-indigo-600', 'font-semibold');
+                        b.classList.add('text-slate-500', 'border-transparent', 'font-medium');
+                    });
+                    btn.classList.add('active', 'text-indigo-600', 'border-indigo-600', 'font-semibold');
+                    btn.classList.remove('text-slate-500', 'border-transparent', 'font-medium');
+
+                    document.querySelectorAll('.custom-tab-content').forEach(c => c.classList.add('hidden'));
+                    document.getElementById(btn.dataset.tab).classList.remove('hidden');
+                });
+            });
+
+            // Ganti Tata Letak (Layout)
+            document.querySelectorAll('.layout-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    document.querySelectorAll('.layout-card').forEach(c => {
+                        c.classList.remove('active', 'border-indigo-600', 'bg-indigo-50/50');
+                        c.classList.add('border-slate-200', 'bg-white');
+                    });
+                    card.classList.add('active', 'border-indigo-600', 'bg-indigo-50/50');
+                    card.classList.remove('border-slate-200', 'bg-white');
+
+                    const newLayout = card.dataset.layout;
+                    const newSlotCount = layoutsConfig[newLayout].slots;
+                    const updatedPhotos = new Array(newSlotCount).fill(null);
+                    
+                    // Pertahankan foto yang sudah diambil sebelumnya jika muat
+                    for (let i = 0; i < Math.min(state.photos.length, newSlotCount); i++) {
+                        updatedPhotos[i] = state.photos[i];
+                    }
+
+                    state.layout = newLayout;
+                    state.photos = updatedPhotos;
+                    const firstEmpty = state.photos.findIndex(p => p === null);
+                    state.activeSlot = firstEmpty !== -1 ? firstEmpty : 0;
+                    renderPreview();
+                });
+            });
+
+            // Warna Latar & Preset
+            bgColorPicker.addEventListener('input', (e) => {
+                state.bgType = 'solid';
+                state.bgValue = e.target.value;
+                renderPreview();
+            });
+
+            // Upload & Pengaturan Gambar Bingkai Custom
+            btnUploadCustomFrame.addEventListener('click', () => customFrameInput.click());
+
+            customFrameInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file || !file.type.startsWith('image/')) return;
+
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    state.customFrameImage = ev.target.result;
+                    customFrameFileName.textContent = file.name;
+                    btnRemoveCustomFrame.classList.remove('hidden');
+                    customFrameControls.classList.remove('hidden');
+                    renderPreview();
+                    showToast('Bingkai foto custom berhasil diterapkan!', 'success');
+                };
+                reader.readAsDataURL(file);
+                customFrameInput.value = '';
+            });
+
+            btnRemoveCustomFrame.addEventListener('click', () => {
+                state.customFrameImage = null;
+                customFrameFileName.textContent = 'Belum ada bingkai dipilih';
+                btnRemoveCustomFrame.classList.add('hidden');
+                customFrameControls.classList.add('hidden');
+                renderPreview();
+                showToast('Bingkai foto custom dihapus.', 'info');
+            });
+
+            document.querySelectorAll('.fmode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.fmode-btn').forEach(b => {
+                        b.classList.remove('active', 'bg-indigo-600', 'text-white', 'font-semibold');
+                        b.classList.add('text-slate-600', 'font-medium');
+                    });
+                    btn.classList.add('active', 'bg-indigo-600', 'text-white', 'font-semibold');
+                    btn.classList.remove('text-slate-600', 'font-medium');
+                    state.customFrameMode = btn.dataset.fmode;
+                    renderPreview();
+                });
+            });
+
+            document.querySelectorAll('.ffit-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.ffit-btn').forEach(b => {
+                        b.classList.remove('active', 'bg-indigo-600', 'text-white', 'font-semibold');
+                        b.classList.add('text-slate-600', 'font-medium');
+                    });
+                    btn.classList.add('active', 'bg-indigo-600', 'text-white', 'font-semibold');
+                    btn.classList.remove('text-slate-600', 'font-medium');
+                    state.customFrameFit = btn.dataset.ffit;
+                    renderPreview();
+                });
+            });
+
+            frameOpacitySlider.addEventListener('input', (e) => {
+                const val = parseInt(e.target.value, 10);
+                state.customFrameOpacity = val / 100;
+                document.getElementById('frameOpacityLabel').textContent = `${val}%`;
+                renderPreview();
+            });
+
+            document.querySelectorAll('.bg-preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.bg-preset-btn').forEach(b => b.classList.remove('border-2', 'border-indigo-600'));
+                    btn.classList.add('border-2', 'border-indigo-600');
+
+                    const bgSpec = btn.dataset.bg;
+                    if (bgSpec.startsWith('solid:')) {
+                        state.bgType = 'solid';
+                        state.bgValue = bgSpec.split(':')[1];
+                        bgColorPicker.value = state.bgValue;
+                    } else if (bgSpec.startsWith('gradient:')) {
+                        state.bgType = 'gradient';
+                        state.gradientColors = bgSpec.split(':')[1].split(',');
+                    }
+
+                    if (btn.dataset.text) {
+                        state.textColor = btn.dataset.text;
+                        textColorPicker.value = state.textColor;
+                    }
+                    renderPreview();
+                });
+            });
+
+            // Sinkronisasi Teks (Input Form <-> Live ContentEditable)
+            inputTitle.addEventListener('input', (e) => {
+                state.title = e.target.value;
+                renderPreview();
+            });
+            previewTitle.addEventListener('input', (e) => {
+                state.title = e.target.textContent;
+                inputTitle.value = state.title;
+            });
+
+            inputSubtitle.value = state.subtitle;
+            inputSubtitle.addEventListener('input', (e) => {
+                state.subtitle = e.target.value;
+                renderPreview();
+            });
+            previewSubtitle.addEventListener('input', (e) => {
+                state.subtitle = e.target.textContent;
+                inputSubtitle.value = state.subtitle;
+            });
+
+            document.getElementById('btnAutoDate').addEventListener('click', () => {
+                state.subtitle = getFormattedDate();
+                inputSubtitle.value = state.subtitle;
+                renderPreview();
+            });
+
+            // Font & Warna Teks
+            document.querySelectorAll('.font-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.font-btn').forEach(b => {
+                        b.classList.remove('active', 'border-2', 'border-indigo-600', 'bg-indigo-50/50');
+                        b.classList.add('border', 'border-slate-200');
+                    });
+                    btn.classList.add('active', 'border-2', 'border-indigo-600', 'bg-indigo-50/50');
+                    btn.classList.remove('border', 'border-slate-200');
+                    state.fontFamily = btn.dataset.font;
+                    renderPreview();
+                });
+            });
+
+            textColorPicker.addEventListener('input', (e) => {
+                state.textColor = e.target.value;
+                renderPreview();
+            });
+
+            document.querySelectorAll('.tcolor-preset').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.textColor = btn.dataset.tcolor;
+                    textColorPicker.value = state.textColor;
+                    renderPreview();
+                });
+            });
+
+            // Filter Foto
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.filter-btn').forEach(b => {
+                        b.classList.remove('active', 'border-2', 'border-indigo-600', 'bg-indigo-50/50', 'font-semibold');
+                        b.classList.add('border', 'border-slate-200', 'font-medium');
+                    });
+                    btn.classList.add('active', 'border-2', 'border-indigo-600', 'bg-indigo-50/50', 'font-semibold');
+                    btn.classList.remove('border', 'border-slate-200', 'font-medium');
+                    state.filter = btn.dataset.filter;
+                    renderPreview();
+                });
+            });
+
+            // Hapus Semua Foto & Reset
+            document.getElementById('btnClearPhotos').addEventListener('click', () => {
+                state.photos = state.photos.map(() => null);
+                state.activeSlot = 0;
+                renderPreview();
+                showToast('Semua slot foto telah dikosongkan.', 'info');
+            });
+
+            document.getElementById('btnResetAll').addEventListener('click', () => {
+                state.photos = state.photos.map(() => null);
+                state.activeSlot = 0;
+                state.bgType = 'solid';
+                state.bgValue = '#ffffff';
+                state.customFrameImage = null;
+                state.customFrameMode = 'background';
+                state.customFrameFit = 'cover';
+                state.customFrameOpacity = 1;
+                state.textColor = '#1e293b';
+                state.topSpace = 28;
+                state.padding = 26;
+                state.borderRadius = 18;
+                state.filter = 'none';
+                state.stickers = [];
+                state.title = 'SNAPSTUDIO MEMORIES';
+                state.subtitle = getFormattedDate();
+                
+                customFrameFileName.textContent = 'Belum ada bingkai dipilih';
+                btnRemoveCustomFrame.classList.add('hidden');
+                customFrameControls.classList.add('hidden');
+                frameOpacitySlider.value = 100;
+                document.getElementById('frameOpacityLabel').textContent = '100%';
+                inputTitle.value = state.title;
+                inputSubtitle.value = state.subtitle;
+                
+                renderPreview();
+                showToast('Template dikembalikan ke pengaturan awal.', 'success');
+            });
+
+            // ==========================================
+            // 9. RENDER KE CANVAS RESOLUSI TINGGI & DOWNLOAD
+            // ==========================================
+            function loadImageAsync(src) {
+                return new Promise((resolve) => {
+                    if (!src) return resolve(null);
+                    const img = new Image();
+                    img.onload = () => resolve(img);
+                    img.onerror = () => resolve(null);
+                    img.src = src;
+                });
+            }
+
+            function drawCustomFrameLayer(ctx, img, canvasW, canvasH) {
+                if (!img) return;
+                ctx.save();
+                ctx.globalAlpha = state.customFrameOpacity;
+                if (state.customFrameFit === 'cover') {
+                    drawImageCover(ctx, img, 0, 0, canvasW, canvasH);
+                } else {
+                    ctx.drawImage(img, 0, 0, canvasW, canvasH);
+                }
+                ctx.restore();
+            }
+
+            function drawRoundedRectPath(ctx, x, y, width, height, radius) {
+                const r = Math.min(radius, width / 2, height / 2);
+                ctx.beginPath();
+                ctx.moveTo(x + r, y);
+                ctx.arcTo(x + width, y, x + width, y + height, r);
+                ctx.arcTo(x + width, y + height, x, y + height, r);
+                ctx.arcTo(x, y + height, x, y, r);
+                ctx.arcTo(x, y, x + width, y, r);
+                ctx.closePath();
+            }
+
+            // Menggambar gambar dengan perilaku object-fit: cover
+            function drawImageCover(ctx, img, x, y, w, h) {
+                const imgRatio = img.width / img.height;
+                const boxRatio = w / h;
+                let sx, sy, sWidth, sHeight;
+
+                if (imgRatio > boxRatio) {
+                    sHeight = img.height;
+                    sWidth = img.height * boxRatio;
+                    sx = (img.width - sWidth) / 2;
+                    sy = 0;
+                } else {
+                    sWidth = img.width;
+                    sHeight = img.width / boxRatio;
+                    sx = 0;
+                    sy = (img.height - sHeight) / 2;
+                }
+                ctx.drawImage(img, sx, sy, sWidth, sHeight, x, y, w, h);
+            }
+
+            async function generateAndDownloadPNG() {
+                const hasAnyPhoto = state.photos.some(p => p !== null);
+                if (!hasAnyPhoto) {
+                    showToast('Ambil atau unggah minimal 1 foto terlebih dahulu!', 'error');
+                    return;
+                }
+
+                showToast('Memproses gambar resolusi tinggi...', 'info');
+
+                const cfg = layoutsConfig[state.layout];
+                const scaleFactor = cfg.exportWidth / cfg.width; // Skala proporsional dari preview ke HD
+                const canvasW = cfg.exportWidth;
+                const topSpacePx = state.topSpace * scaleFactor;
+                const pad = state.padding * scaleFactor;
+                const gap = Math.round(state.padding * 0.7) * scaleFactor;
+                const radius = state.borderRadius * scaleFactor;
+                const innerW = canvasW - (pad * 2);
+                const gridStartY = pad + topSpacePx;
+
+                // Hitung koordinat setiap kotak foto
+                const slotBoxes = [];
+                let gridTotalHeight = 0;
+
+                if (state.layout === 'strip3' || state.layout === 'strip4') {
+                    const boxW = innerW;
+                    const boxH = boxW * (3 / 4);
+                    for (let i = 0; i < cfg.slots; i++) {
+                        slotBoxes.push({ x: pad, y: gridStartY + i * (boxH + gap), w: boxW, h: boxH });
+                    }
+                    gridTotalHeight = cfg.slots * boxH + (cfg.slots - 1) * gap;
+                } else if (state.layout === 'polaroid') {
+                    const boxW = innerW;
+                    const boxH = boxW; // 1:1
+                    slotBoxes.push({ x: pad, y: gridStartY, w: boxW, h: boxH });
+                    gridTotalHeight = boxH;
+                } else if (state.layout === 'grid2x2') {
+                    const boxW = (innerW - gap) / 2;
+                    const boxH = boxW;
+                    for (let r = 0; r < 2; r++) {
+                        for (let c = 0; c < 2; c++) {
+                            slotBoxes.push({
+                                x: pad + c * (boxW + gap),
+                                y: gridStartY + r * (boxH + gap),
+                                w: boxW,
+                                h: boxH
+                            });
+                        }
+                    }
+                    gridTotalHeight = 2 * boxH + gap;
+                } else if (state.layout === 'collage3') {
+                    // Slot 0 lebar penuh (16:10)
+                    const topW = innerW;
+                    const topH = topW * (10 / 16);
+                    slotBoxes.push({ x: pad, y: gridStartY, w: topW, h: topH });
+
+                    // Slot 1 & 2 di bawah (1:1)
+                    const botW = (innerW - gap) / 2;
+                    const botH = botW;
+                    slotBoxes.push({ x: pad, y: gridStartY + topH + gap, w: botW, h: botH });
+                    slotBoxes.push({ x: pad + botW + gap, y: gridStartY + topH + gap, w: botW, h: botH });
+
+                    gridTotalHeight = topH + gap + botH;
+                }
+
+                // Ruang area teks footer
+                const footerHeight = (state.layout === 'polaroid' ? 75 : 58) * scaleFactor;
+                const canvasH = gridStartY + gridTotalHeight + footerHeight + pad;
+
+                exportCanvas.width = canvasW;
+                exportCanvas.height = canvasH;
+                const ctx = exportCanvas.getContext('2d');
+
+                // 1. Gambar Background Frame (Warna dasar / Gradasi)
+                if (state.bgType === 'solid') {
+                    ctx.fillStyle = state.bgValue;
+                    ctx.fillRect(0, 0, canvasW, canvasH);
+                } else {
+                    const grad = ctx.createLinearGradient(0, 0, canvasW, canvasH);
+                    grad.addColorStop(0, state.gradientColors[0]);
+                    grad.addColorStop(1, state.gradientColors[1]);
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, canvasW, canvasH);
+                }
+
+                // Muat gambar bingkai custom jika ada
+                const customFrameImgObj = await loadImageAsync(state.customFrameImage);
+
+                // Jika mode bingkai custom adalah 'background', gambar di balik foto
+                if (customFrameImgObj && state.customFrameMode === 'background') {
+                    drawCustomFrameLayer(ctx, customFrameImgObj, canvasW, canvasH);
+                }
+
+                // 2. Muat & Gambar Semua Foto
+                const loadedImages = await Promise.all(state.photos.map(src => loadImageAsync(src)));
+
+                slotBoxes.forEach((box, idx) => {
+                    ctx.save();
+                    drawRoundedRectPath(ctx, box.x, box.y, box.w, box.h, radius);
+                    ctx.clip();
+
+                    const img = loadedImages[idx];
+                    if (img) {
+                        ctx.filter = getCssFilterString(state.filter);
+                        drawImageCover(ctx, img, box.x, box.y, box.w, box.h);
+                        ctx.filter = 'none';
+                    } else {
+                        // Placeholder jika slot masih kosong
+                        ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+                        ctx.fillRect(box.x, box.y, box.w, box.h);
+                    }
+                    ctx.restore();
+                });
+
+                // Jika mode bingkai custom adalah 'overlay', gambar di atas foto (cocok untuk PNG transparan)
+                if (customFrameImgObj && state.customFrameMode === 'overlay') {
+                    drawCustomFrameLayer(ctx, customFrameImgObj, canvasW, canvasH);
+                }
+
+                // 3. Gambar Teks Judul & Sub-teks
+                const fontFamilyCanvas = {
+                    sans: 'Inter, sans-serif',
+                    serif: '"Playfair Display", serif',
+                    script: 'Caveat, cursive',
+                    mono: '"JetBrains Mono", monospace'
+                }[state.fontFamily];
+
+                ctx.fillStyle = state.textColor;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                const textCenterX = canvasW / 2;
+                const footerStartY = gridStartY + gridTotalHeight;
+                const titleFontSize = (state.fontFamily === 'script' ? 24 : 17) * scaleFactor;
+                const subFontSize = 12 * scaleFactor;
+
+                if (state.title.trim()) {
+                    ctx.font = `700 ${titleFontSize}px ${fontFamilyCanvas}`;
+                    ctx.fillText(state.title.toUpperCase(), textCenterX, footerStartY + footerHeight * 0.42);
+                }
+
+                if (state.subtitle.trim()) {
+                    ctx.save();
+                    ctx.globalAlpha = 0.8;
+                    ctx.font = `500 ${subFontSize}px ${fontFamilyCanvas}`;
+                    ctx.fillText(state.subtitle, textCenterX, footerStartY + footerHeight * 0.76);
+                    ctx.restore();
+                }
+
+                // 4. Gambar Stiker Dekorasi
+                state.stickers.forEach(st => {
+                    const sx = (st.xPercent / 100) * canvasW;
+                    const sy = (st.yPercent / 100) * canvasH;
+                    ctx.save();
+                    ctx.translate(sx, sy);
+                    ctx.rotate((st.rotation * Math.PI) / 180);
+
+                    if (st.text.length > 2) {
+                        // Stiker Badge Teks
+                        const badgeW = 68 * scaleFactor;
+                        const badgeH = 24 * scaleFactor;
+                        drawRoundedRectPath(ctx, -badgeW / 2, -badgeH / 2, badgeW, badgeH, badgeH / 2);
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fill();
+                        ctx.lineWidth = 2 * scaleFactor;
+                        ctx.strokeStyle = '#f43f5e';
+                        ctx.stroke();
+
+                        ctx.fillStyle = '#e11d48';
+                        ctx.font = `900 ${11 * scaleFactor}px Inter, sans-serif`;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(st.text, 0, 1);
+                    } else {
+                        // Stiker Emoji
+                        ctx.font = `${28 * scaleFactor}px sans-serif`;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(st.text, 0, 0);
+                    }
+                    ctx.restore();
+                });
+
+                // 5. Picu Download File PNG
+                const link = document.createElement('a');
+                const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+                link.download = `SnapStudio-Photobooth-${timestamp}.png`;
+                link.href = exportCanvas.toDataURL('image/png', 1.0);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+                showToast('Hasil photobooth berhasil diunduh!', 'success');
+            }
+
+            document.getElementById('btnDownload').addEventListener('click', generateAndDownloadPNG);
+            document.getElementById('btnDownloadBottom').addEventListener('click', generateAndDownloadPNG);
+
+            // ==========================================
+            // 10. INISIALISASI AWAL
+            // ==========================================
+            renderPreview();
+            startCamera();
+        });
+    </script>
+</body>
+</html>
